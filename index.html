@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Flores para ti</title>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1d1a45; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; }
+  .mensaje { position: fixed; top: 7vh; left: 0; right: 0; padding: 0 16px; text-align: center; color: #fff1b8; font-family: 'Dancing Script', cursive; pointer-events: none; }
+  h1 { margin: 0; font-size: clamp(2.6rem, 9vw, 5rem); text-shadow: 0 0 20px #ffb30088; }
+  p { font-size: clamp(1.4rem, 5vw, 2rem); min-height: 3em; }
+  button { pointer-events: auto; font: 1.3rem 'Dancing Script', cursive; border: 0; border-radius: 30px; padding: 10px 26px; background: #ffd23f; color: #2b1d4f; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script>
+const { useState, useEffect, useRef, createElement: h } = React;
+
+// Cambia estos mensajes por los tuyos
+const MENSAJES = [
+  "Que te sigas recuperando 💛",
+  "Cada día un poquito mejor",
+  "Aquí estoy contigo, siempre",
+  "Descansa mucho, mi amor"
+];
+
+function Jardin() {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const canvas = ref.current, c = canvas.getContext("2d");
+    let W, H, cuadro;
+    const azar = (a, b) => a + Math.random() * (b - a);
+    const ajustar = () => {
+      W = innerWidth; H = innerHeight;
+      canvas.width = W * devicePixelRatio; canvas.height = H * devicePixelRatio;
+      c.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    };
+    ajustar();
+
+    // x y alto son proporciones de la pantalla
+    const nueva = (x, alto) => ({ x, alto, r: azar(22, 36), fase: azar(0, 6), inicio: performance.now() });
+    const flores = Array.from({ length: 9 }, (_, i) => nueva((i + .5) / 9, azar(.18, .42)));
+    const petalos = Array.from({ length: 35 }, () => ({ x: Math.random(), y: Math.random(), v: azar(.0005, .0015), g: azar(0, 6) }));
+
+    const ovalo = (x, y, rx, ry, giro, color) => {
+      c.fillStyle = color; c.beginPath(); c.ellipse(x, y, rx, ry, giro, 0, Math.PI * 2); c.fill();
+    };
+
+    const lluvia = Array.from({ length: 14 }, () => ({ x: Math.random(), y: Math.random(), v: azar(.001, .0022), g: azar(0, 6), r: azar(10, 17) }));
+
+    function dibujar(t) {
+      const cielo = c.createLinearGradient(0, 0, 0, H);
+      cielo.addColorStop(0, "#1d1a45"); cielo.addColorStop(1, "#6b4080");
+      c.fillStyle = cielo; c.fillRect(0, 0, W, H);
+
+      flores.forEach(f => {
+        const k = Math.max(0, Math.min(1, (t - f.inicio) / 2000));
+        const base = f.x * W;
+        const x = base + Math.sin(t / 900 + f.fase) * 14 * k;
+        const y = H - f.alto * H * k;
+        c.strokeStyle = "#5fa85a"; c.lineWidth = 5; c.beginPath();
+        c.moveTo(base, H); c.quadraticCurveTo(base, (H + y) / 2, x, y); c.stroke();
+        ovalo(base + 14, (H + y) / 2 + 20, 18, 7, -.6, "#5fa85a");
+        const r = f.r * k;
+        const color = f.fase < 3 ? ["#ff7aa8", "#ff4f86"] : ["#ff5a5f", "#d92d45"];
+        ovalo(x - r * .4, y - r * .5, r * .42, r * .95, -.3, color[1]);
+        ovalo(x + r * .4, y - r * .5, r * .42, r * .95, .3, color[1]);
+        ovalo(x, y - r * .4, r * .55, r, 0, color[0]);
+      });
+
+      // Tulipanes que caen girando
+      lluvia.forEach(f => {
+        f.y += f.v;
+        if (f.y > 1.1) { f.y = -.1; f.x = Math.random(); }
+        c.save();
+        c.translate(f.x * W + Math.sin(t / 900 + f.g) * 30, f.y * H);
+        c.rotate(Math.sin(t / 700 + f.g) * .7);
+        ovalo(-f.r * .4, -f.r * .5, f.r * .42, f.r * .95, -.3, "#e8457a");
+        ovalo(f.r * .4, -f.r * .5, f.r * .42, f.r * .95, .3, "#e8457a");
+        ovalo(0, -f.r * .4, f.r * .55, f.r, 0, "#ff7aa8");
+        c.restore();
+      });
+
+      petalos.forEach(p => {
+        p.y = (p.y + p.v) % 1;
+        ovalo(p.x * W + Math.sin(t / 700 + p.g) * 25, p.y * H, 7, 3.5, t / 600 + p.g, "#ff9ec0aa");
+      });
+      cuadro = requestAnimationFrame(dibujar);
+    }
+    cuadro = requestAnimationFrame(dibujar);
+
+    const tocar = e => flores.push(nueva(e.clientX / W, Math.max(.05, 1 - e.clientY / H)));
+    canvas.addEventListener("pointerdown", tocar);
+    addEventListener("resize", ajustar);
+    return () => {
+      cancelAnimationFrame(cuadro);
+      canvas.removeEventListener("pointerdown", tocar);
+      removeEventListener("resize", ajustar);
+    };
+  }, []);
+
+  return h("canvas", { ref });
+}
+
+function App() {
+  const [n, setN] = useState(0);
+  return h(React.Fragment, null,
+    h(Jardin),
+    h("div", { className: "mensaje" },
+      h("h1", null, "Te quiero mucho"),
+      h("p", null, MENSAJES[n]),
+      h("button", { onClick: () => setN((n + 1) % MENSAJES.length) }, "Otro mensajito")
+    )
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script>
+</body>
+</html>
